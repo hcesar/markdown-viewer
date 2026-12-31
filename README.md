@@ -27,8 +27,37 @@ A chave de assinatura é `markdown-viewer.keystore` (não versionada; senha fora
 passada em `KEYSTORE_PASSWORD`). Guarde-a: atualizar o app por cima exige a mesma chave.
 
 Pacote: `app.mdviewer`, versão 1.2, minSdk 26, targetSdk 36.
-`./build-aab.sh` gera o AAB assinado para o Google Play; o pacote de
-publicação (ficha, gráficos, declarações, testadores) está em `play-store/`.
+`./build-aab.sh` gera o AAB assinado para o Google Play.
+
+## CI / release automático
+
+A cada commit na `main`, o workflow `.github/workflows/release.yml`:
+
+1. builda o AAB assinado com a chave de upload;
+2. publica uma release no GitHub com o AAB anexado;
+3. se a conta de serviço estiver configurada, sobe o AAB direto para a
+   trilha de **teste interno** da Play Store (API do Google Play Developer).
+
+O `versionCode` da CI é `1000 + número da execução` e o `versionName` ganha
+o número da execução no fim (ex.: `1.2.7`), para cada commit poder subir sem
+colidir com o anterior. Promover do teste interno para produção continua
+sendo um clique no Play Console. A primeira publicação de um app novo
+precisa ser manual no Console; a API serve para as seguintes.
+
+### Secrets (Settings → Secrets and variables → Actions)
+
+A chave nunca entra no repo: ela vive só nos secrets.
+
+| Secret | Valor |
+| --- | --- |
+| `KEYSTORE_BASE64` | a keystore de upload em base64: `base64 -w0 markdown-viewer.keystore` |
+| `KEYSTORE_PASSWORD` | a senha da keystore |
+| `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | JSON da conta de serviço do Google Play (opcional; sem ele a etapa da Play Store é pulada) |
+
+Para ligar a Play Store: no Google Cloud, crie uma conta de serviço e baixe
+a chave JSON; no Play Console, em **Usuários e permissões**, convide o email
+dessa conta com permissão de release (gerenciar releases) no app. Cole o
+conteúdo do JSON no secret acima.
 
 ## Privacidade e termos
 

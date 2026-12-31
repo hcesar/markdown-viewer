@@ -1,0 +1,108 @@
+# Release automático: a cada commit na main, builda o AAB assinado com a
+# chave de upload (secrets do repo), publica uma release no GitHub e, se a
+# conta de serviço do Google Play estiver configurada, sobe o AAB para a
+# trilha de teste interno da Play Store.
+#
+# Secrets esperados (Settings -> Secrets and variables -> Actions):
+#   KEYSTORE_BASE64                  keystore de upload em base64
+#   KEYSTORE_PASSWORD                senha da keystore
+#   GOOGLE_PLAY_SERVICE_ACCOUNT_JSON JSON da conta de serviço (opcional;
+#                                    sem ele, a etapa da Play Store é pulada)
+#
+# O versionCode é derivado do número da execução (1000 + run_number) para
+# cada commit poder subir na Play Store sem colidir com o anterior. A
+# primeira publicação de um app novo precisa ser manual no Play Console;
+# a API serve para as seguintes.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Conferir secrets da chave de upload
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Faltam os secrets KEYSTORE_BASE64 e/ou KEYSTORE_PASSWORD (Settings -> Secrets and variables -> Actions). Veja a seção CI/release do README."
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Instalar build-tools 36, plataforma android-36 e bundletool
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "build-tools;36.0.0" "platforms;android-36" >/dev/null
+          curl -fsSL -o "$RUNNER_TEMP/bundletool.jar" \
+            https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+
+      - name: Versionar pelo número da execução
+        id: version
+        run: |
+          code=$((1000 + GITHUB_RUN_NUMBER))
+          name=$(grep -o 'android:versionName="[^"]*"' AndroidManifest.xml | cut -d'"' -f2)
+          sed -i "s/android:versionCode=\"[^\"]*\"/android:versionCode=\"$code\"/" AndroidManifest.xml
+          sed -i "s/android:versionName=\"[^\"]*\"/android:versionName=\"$name.$GITHUB_RUN_NUMBER\"/" AndroidManifest.xml
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "name=$name.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+
+      - name: Restaurar a keystore do secret
+        run: printf '%s' "$KEYSTORE_BASE64" | base64 -d > markdown-viewer.keystore
+
+      - name: Buildar o AAB assinado
+        env:
+          BUNDLETOOL: ${{ runner.temp }}/bundletool.jar
+        run: |
+          # build-aab.sh lê BUNDLETOOL de $TOOLS; aponta TOOLS para um dir
+          # com o jar no nome esperado e usa ANDROID_HOME/JAVA_HOME do runner.
+          mkdir -p "$RUNNER_TEMP/tools"
+          cp "$BUNDLETOOL" "$RUNNER_TEMP/tools/bundletool-all-1.18.1.jar"
+          TOOLS="$RUNNER_TEMP/tools" ./build-aab.sh
+          mv MarkdownViewer-1.2.aab "MarkdownViewer-${{ steps.version.outputs.name }}.aab"
+
+      - name: Apagar a keystore do runner
+        if: always()
+        run: rm -f markdown-viewer.keystore
+
+      - name: Publicar release no GitHub
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.name }}
+          name: Markdown Viewer ${{ steps.version.outputs.name }}
+          files: MarkdownViewer-${{ steps.version.outputs.name }}.aab
+          generate_release_notes: true
+
+      - name: Subir para a Play Store (teste interno)
+        if: env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON != ''
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: app.mdviewer
+          releaseFiles: MarkdownViewer-${{ steps.version.outputs.name }}.aab
+          track: internal
+          status: completed
+
+      - name: Avisar que a Play Store foi pulada
+        if: env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON == ''
+        run: |
+          echo "::notice::Secret GOOGLE_PLAY_SERVICE_ACCOUNT_JSON não configurado: AAB publicado só na release do GitHub. Veja a seção CI/release do README para ligar a Play Store."

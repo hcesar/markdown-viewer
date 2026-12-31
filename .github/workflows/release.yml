@@ -78,7 +78,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/tools"
           cp "$BUNDLETOOL" "$RUNNER_TEMP/tools/bundletool-all-1.18.1.jar"
           TOOLS="$RUNNER_TEMP/tools" ./build-aab.sh
-          mv MarkdownViewer-1.2.aab "MarkdownViewer-${{ steps.version.outputs.name }}.aab"
+          for f in MarkdownViewer-*.aab; do mv "$f" "MarkdownViewer-${{ steps.version.outputs.name }}.aab"; done
 
       - name: Apagar a keystore do runner
         if: always()

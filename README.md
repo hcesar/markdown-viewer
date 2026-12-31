@@ -26,7 +26,7 @@ build-tools 36, plataforma android-36, bundletool em `tools/`).
 A chave de assinatura é `markdown-viewer.keystore` (não versionada; senha fora do repo,
 passada em `KEYSTORE_PASSWORD`). Guarde-a: atualizar o app por cima exige a mesma chave.
 
-Pacote: `app.mdviewer`, versão 1.2, minSdk 26, targetSdk 36.
+Pacote: `app.mdviewer`, versão 1.3, minSdk 26, targetSdk 36.
 `./build-aab.sh` gera o AAB assinado para o Google Play.
 
 ## CI / release automático
@@ -39,7 +39,7 @@ A cada commit na `main`, o workflow `.github/workflows/release.yml`:
    trilha de **teste interno** da Play Store (API do Google Play Developer).
 
 O `versionCode` da CI é `1000 + número da execução` e o `versionName` ganha
-o número da execução no fim (ex.: `1.2.7`), para cada commit poder subir sem
+o número da execução no fim (ex.: `1.3.7`), para cada commit poder subir sem
 colidir com o anterior. Promover do teste interno para produção continua
 sendo um clique no Play Console. A primeira publicação de um app novo
 precisa ser manual no Console; a API serve para as seguintes.

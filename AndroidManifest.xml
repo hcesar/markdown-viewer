@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.mdviewer"
-    android:versionCode="3"
-    android:versionName="1.2">
+    android:versionCode="4"
+    android:versionName="1.3">
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
 
@@ -25,7 +25,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Abrir .md pelo tipo MIME -->
+            <!-- Abrir .md pelo tipo MIME (cobre content:// sem nome de
+                 arquivo no caminho, quando o remetente declara Markdown) -->
             <intent-filter android:label="Abrir com Markdown">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -34,9 +35,17 @@
                 <data android:scheme="file" />
                 <data android:mimeType="text/markdown" />
                 <data android:mimeType="text/x-markdown" />
+                <data android:mimeType="application/markdown" />
+                <data android:mimeType="application/x-markdown" />
+                <data android:mimeType="text/x-web-markdown" />
             </intent-filter>
 
-            <!-- Abrir .md pela extensão (muitos apps mandam text/plain ou */*) -->
+            <!-- Abrir .md pela extensão, qualquer que seja o MIME que o
+                 remetente declarou (text/plain, octet-stream, */*...).
+                 pathSuffix (API 31+) casa o fim do caminho sem o problema
+                 do glob simples com vários pontos no nome; os pathPattern
+                 ficam para API 26-30. Maiúsculas porque o match é
+                 sensível a caixa. -->
             <intent-filter android:label="Abrir com Markdown">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -44,14 +53,57 @@
                 <data android:scheme="content" />
                 <data android:scheme="file" />
                 <data android:host="*" />
-                <data android:mimeType="text/plain" />
-                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="*/*" />
+                <data android:pathSuffix=".md" />
+                <data android:pathSuffix=".markdown" />
+                <data android:pathSuffix=".MD" />
+                <data android:pathSuffix=".MARKDOWN" />
+                <data android:pathSuffix=".Md" />
+                <data android:pathSuffix=".Markdown" />
                 <data android:pathPattern=".*\\.md" />
                 <data android:pathPattern=".*\\..*\\.md" />
                 <data android:pathPattern=".*\\..*\\..*\\.md" />
                 <data android:pathPattern=".*\\.markdown" />
                 <data android:pathPattern=".*\\..*\\.markdown" />
                 <data android:pathPattern=".*\\..*\\..*\\.markdown" />
+                <data android:pathPattern=".*\\.MD" />
+                <data android:pathPattern=".*\\..*\\.MD" />
+                <data android:pathPattern=".*\\.MARKDOWN" />
+                <data android:pathPattern=".*\\..*\\.MARKDOWN" />
+            </intent-filter>
+
+            <!-- Link http(s) terminando em .md/.markdown (sem mimeType:
+                 intent de navegador costuma vir sem tipo) -->
+            <intent-filter android:label="Abrir com Markdown">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:host="*" />
+                <data android:pathSuffix=".md" />
+                <data android:pathSuffix=".markdown" />
+                <data android:pathSuffix=".MD" />
+                <data android:pathSuffix=".MARKDOWN" />
+                <data android:pathPattern=".*\\.md" />
+                <data android:pathPattern=".*\\..*\\.md" />
+                <data android:pathPattern=".*\\..*\\..*\\.md" />
+                <data android:pathPattern=".*\\.markdown" />
+                <data android:pathPattern=".*\\..*\\.markdown" />
+                <data android:pathPattern=".*\\..*\\..*\\.markdown" />
+            </intent-filter>
+
+            <!-- text/plain sem trava de extensão: cobre content:// sem
+                 nome no caminho (Files/MediaStore, WhatsApp, Drive)
+                 quando o remetente declara o .md como texto puro.
+                 Trade-off: o app também aparece para .txt/.log. -->
+            <intent-filter android:label="Abrir com Markdown">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
 
             <!-- Receber texto compartilhado -->
